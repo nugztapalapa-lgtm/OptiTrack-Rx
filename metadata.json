@@ -1,0 +1,6 @@
+{
+  "name": "OptiTrack Rx",
+  "description": "Internal prescription eyewear order entry portal with Google Sheets & Apps Script integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
