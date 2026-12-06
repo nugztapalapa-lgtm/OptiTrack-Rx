@@ -75,12 +75,40 @@ export type OrderFormErrors = Partial<Record<
   string
 >>;
 
+export type UserRole = 'admin' | 'staff';
+
+export type AccountStatus = 'Pending' | 'Active' | 'Disabled' | 'Rejected';
+
 export interface AuthSession {
   token: string;
   username: string;
+  role: UserRole;
   expiresAt: string;
   mode: 'apps-script' | 'preview';
 }
+
+export interface StaffAccount {
+  registeredAt: string;
+  fullName: string;
+  username: string;
+  email: string;
+  role: UserRole;
+  status: AccountStatus;
+  reviewedBy: string;
+  reviewedAt: string;
+}
+
+export interface RegistrationFormInput {
+  fullName: string;
+  username: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export type RegistrationFormErrors = Partial<
+  Record<keyof RegistrationFormInput, string>
+>;
 
 export interface SubmittedOrderRecord {
   order: OrderFormState;

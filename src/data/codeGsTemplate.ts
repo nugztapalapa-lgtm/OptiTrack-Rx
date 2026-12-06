@@ -19,7 +19,7 @@ export const DEPLOYMENT_STEPS = [
     step: '03',
     title: 'Configure Script Properties',
     detail:
-      'Open Project Settings (gear icon) → Script Properties → Add ADMIN_USER (staff username) and ADMIN_PASS (password or PIN). Optionally add TOKEN_SECRET.',
+      'Open Project Settings (gear icon) → Script Properties → Add ADMIN_USER (administrator username) and ADMIN_PASS (administrator password or PIN). Optionally add ADMIN_EMAIL for registration alerts and TOKEN_SECRET.',
   },
   {
     step: '04',

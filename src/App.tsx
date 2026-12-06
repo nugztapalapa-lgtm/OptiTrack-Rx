@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LogOut } from 'lucide-react';
+import { AccountApprovalsView } from './components/AccountApprovalsView';
 import { AppsScriptGuideModal } from './components/AppsScriptGuideModal';
 import { LoginScreen } from './components/LoginScreen';
 import { OrderForm } from './components/OrderForm';
@@ -13,15 +14,20 @@ import { SessionOrdersView } from './components/SessionOrdersView';
 import {
   APPS_SCRIPT_URL,
   clearSession,
+  fetchStaffAccounts,
   getStoredSession,
   submitOrderToAppsScript,
+  updateStaffAccountStatus,
 } from './services/appsScript';
 import type {
+  AccountStatus,
   AuthSession,
   OrderFormErrors,
   OrderFormState,
+  StaffAccount,
   SubmittedOrderRecord,
 } from './types/order';
+import { countPendingAccounts } from './utils/auth';
 import {
   buildLabSpecSheet,
   calculatePricing,
@@ -33,7 +39,7 @@ import {
 // Re-export APPS_SCRIPT_URL for convenient configuration visibility
 export { APPS_SCRIPT_URL };
 
-type ActiveTab = 'entry' | 'history';
+type ActiveTab = 'entry' | 'history' | 'accounts';
 
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(() =>
@@ -55,8 +61,53 @@ export default function App() {
   const [isSetupModalOpen, setIsSetupModalOpen] = useState(false);
   const [urlVersion, setUrlVersion] = useState(0);
 
+  // Admin account approval state
+  const [staffAccounts, setStaffAccounts] = useState<StaffAccount[]>([]);
+  const [isLoadingAccounts, setIsLoadingAccounts] = useState(false);
+  const [accountsError, setAccountsError] = useState<string | null>(null);
+  const [busyAccountUsername, setBusyAccountUsername] = useState<string | null>(
+    null,
+  );
+
+  const isAdmin = session?.role === 'admin';
+  const pendingAccountsCount = countPendingAccounts(staffAccounts);
+
+  const loadAccounts = useCallback(async (activeSession: AuthSession) => {
+    if (activeSession.role !== 'admin') return;
+    setIsLoadingAccounts(true);
+    setAccountsError(null);
+    try {
+      const list = await fetchStaffAccounts(activeSession);
+      setStaffAccounts(list);
+    } catch (err) {
+      const code = (err as Error & { code?: string })?.code;
+      if (code === 'UNAUTHORIZED') {
+        clearSession();
+        setSession(null);
+        return;
+      }
+      setAccountsError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to load registered staff accounts.',
+      );
+    } finally {
+      setIsLoadingAccounts(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (session?.role === 'admin') {
+      void loadAccounts(session);
+    } else {
+      setStaffAccounts([]);
+      setAccountsError(null);
+    }
+  }, [session, loadAccounts]);
+
   function handleLoginSuccess(nextSession: AuthSession) {
     setSession(nextSession);
+    setActiveTab('entry');
     setSubmitError(null);
   }
 
@@ -68,6 +119,45 @@ export default function App() {
     setErrors({});
     setSubmitError(null);
     setModalRecord(null);
+    setStaffAccounts([]);
+    setAccountsError(null);
+  }
+
+  async function handleUpdateAccountStatus(
+    targetUsername: string,
+    status: AccountStatus,
+  ) {
+    if (!session || session.role !== 'admin') return;
+    setBusyAccountUsername(targetUsername);
+    setAccountsError(null);
+    try {
+      const updated = await updateStaffAccountStatus(
+        session,
+        targetUsername,
+        status,
+      );
+      setStaffAccounts((prev) =>
+        prev.map((acc) =>
+          acc.username.toLowerCase() === updated.username.toLowerCase()
+            ? updated
+            : acc,
+        ),
+      );
+    } catch (err) {
+      const code = (err as Error & { code?: string })?.code;
+      if (code === 'UNAUTHORIZED') {
+        clearSession();
+        setSession(null);
+        return;
+      }
+      setAccountsError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to update staff account status.',
+      );
+    } finally {
+      setBusyAccountUsername(null);
+    }
   }
 
   function handleClearError(field: keyof OrderFormErrors) {
@@ -162,6 +252,13 @@ export default function App() {
     );
   }
 
+  const pageHeading =
+    activeTab === 'entry'
+      ? 'New Eyewear Order Entry'
+      : activeTab === 'history'
+        ? 'Session Order Log'
+        : 'Staff Account Approvals';
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* 3-Zone Top Navigation Bar */}
@@ -206,6 +303,23 @@ export default function App() {
             >
               Session Log ({sessionOrders.length})
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('accounts');
+                  void loadAccounts(session);
+                }}
+                className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
+                  activeTab === 'accounts'
+                    ? 'border-teal-700 text-slate-900 font-semibold'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Accounts
+                {pendingAccountsCount > 0 ? ` (${pendingAccountsCount})` : ''}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsSetupModalOpen(true)}
@@ -231,12 +345,12 @@ export default function App() {
         {/* Mobile Nav Strip (< 640px) */}
         <nav
           aria-label="Mobile navigation"
-          className="sm:hidden border-t border-slate-100 px-4 flex items-center justify-between gap-2 text-xs font-medium bg-slate-50/70"
+          className="sm:hidden border-t border-slate-100 px-4 flex items-center justify-between gap-3 text-xs font-medium bg-slate-50/70 overflow-x-auto"
         >
           <button
             type="button"
             onClick={() => setActiveTab('entry')}
-            className={`py-2.5 border-b-2 transition-colors whitespace-nowrap ${
+            className={`py-2.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'entry'
                 ? 'border-teal-700 text-slate-900 font-semibold'
                 : 'border-transparent text-slate-600'
@@ -247,20 +361,37 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('history')}
-            className={`py-2.5 border-b-2 transition-colors whitespace-nowrap ${
+            className={`py-2.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'history'
                 ? 'border-teal-700 text-slate-900 font-semibold'
                 : 'border-transparent text-slate-600'
             }`}
           >
-            Session Log ({sessionOrders.length})
+            Log ({sessionOrders.length})
           </button>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('accounts');
+                void loadAccounts(session);
+              }}
+              className={`py-2.5 border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                activeTab === 'accounts'
+                  ? 'border-teal-700 text-slate-900 font-semibold'
+                  : 'border-transparent text-slate-600'
+              }`}
+            >
+              Accounts
+              {pendingAccountsCount > 0 ? ` (${pendingAccountsCount})` : ''}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsSetupModalOpen(true)}
-            className="py-2.5 border-b-2 border-transparent text-slate-600 whitespace-nowrap"
+            className="py-2.5 border-b-2 border-transparent text-slate-600 whitespace-nowrap shrink-0"
           >
-            Apps Script Setup
+            Setup
           </button>
         </nav>
       </header>
@@ -269,14 +400,15 @@ export default function App() {
         <div className="mb-6 flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              {activeTab === 'entry'
-                ? 'New Eyewear Order Entry'
-                : 'Session Order Log'}
+              {pageHeading}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
               Signed in as{' '}
               <span className="font-medium text-slate-700">
                 {session.username}
+              </span>
+              <span className="ml-1.5 text-xs text-slate-500">
+                ({session.role === 'admin' ? 'Administrator' : 'Staff'})
               </span>
               <span className="mx-1.5" aria-hidden="true">
                 ·
@@ -311,11 +443,23 @@ export default function App() {
             onResetForm={handleResetForm}
             onSubmit={handleSubmitOrder}
           />
-        ) : (
+        ) : activeTab === 'history' ? (
           <SessionOrdersView
             records={sessionOrders}
             onInspectSpec={(rec) => setModalRecord(rec)}
             onStartNewOrder={() => setActiveTab('entry')}
+          />
+        ) : (
+          <AccountApprovalsView
+            accounts={staffAccounts}
+            isLoading={isLoadingAccounts}
+            errorMessage={accountsError}
+            busyUsername={busyAccountUsername}
+            mode={session.mode}
+            onRefresh={() => void loadAccounts(session)}
+            onUpdateStatus={(uname, status) =>
+              void handleUpdateAccountStatus(uname, status)
+            }
           />
         )}
       </main>

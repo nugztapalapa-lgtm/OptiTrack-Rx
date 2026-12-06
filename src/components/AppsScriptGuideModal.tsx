@@ -266,17 +266,22 @@ export function AppsScriptGuideModal({
                       <tr>
                         <td className="py-2 px-3 font-mono text-slate-900">ADMIN_USER</td>
                         <td className="py-2 px-3">Required</td>
-                        <td className="py-2 px-3">Staff login username verified on server</td>
+                        <td className="py-2 px-3">Administrator username (approves &amp; activates staff accounts)</td>
                       </tr>
                       <tr>
                         <td className="py-2 px-3 font-mono text-slate-900">ADMIN_PASS</td>
                         <td className="py-2 px-3">Required</td>
-                        <td className="py-2 px-3">Staff password or numeric PIN</td>
+                        <td className="py-2 px-3">Administrator password or numeric PIN</td>
+                      </tr>
+                      <tr>
+                        <td className="py-2 px-3 font-mono text-slate-900">ADMIN_EMAIL</td>
+                        <td className="py-2 px-3">Optional</td>
+                        <td className="py-2 px-3">Email notified whenever a new staff account registers</td>
                       </tr>
                       <tr>
                         <td className="py-2 px-3 font-mono text-slate-900">TOKEN_SECRET</td>
                         <td className="py-2 px-3">Optional</td>
-                        <td className="py-2 px-3">HMAC key for 12h session tokens (auto-generated if omitted)</td>
+                        <td className="py-2 px-3">HMAC key for session tokens &amp; password hashing (auto-generated if omitted)</td>
                       </tr>
                       <tr>
                         <td className="py-2 px-3 font-mono text-slate-900">SHEET_ID</td>
