@@ -10,7 +10,7 @@ import { canAccountSignIn, normalizeUsername } from '../utils/auth';
 import { isValidAppsScriptUrl } from '../utils/optical';
 
 // Configure your deployed Google Apps Script Web App URL here:
-export const APPS_SCRIPT_URL = https://script.google.com/macros/s/AKfycbxqfib1V9-js15aTRZG_GGJrzk8Uxqb6McndNl7DrXgb2m7Pt6FRg_zL2T-3p8Gle3EVg/exec;
+export const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxqfib1V9-js15aTRZG_GGJrzk8Uxqb6McndNl7DrXgb2m7Pt6FRg_zL2T-3p8Gle3EVg/exec';
 
 const SESSION_STORAGE_KEY = 'optitrack_rx_session_v1';
 const CUSTOM_URL_STORAGE_KEY = 'optitrack_rx_script_url_v1';
